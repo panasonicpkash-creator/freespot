@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeSpot — прототип</title>
+<style>
+/* VOICE: спокойная утилита для студента на бегу, уверенная и быстрая
+   IDEA: таймер окна между парами — «сколько ещё свободно»
+   PICTURE: полоса оставшегося времени на каждой карточке и шкала дня в карточке аудитории
+   COLOUR: белые карточки на холодном светлом фоне, синий бренда #0A6CFF для действий; статус — зелёный/янтарный/красный всегда со словом и иконкой
+   TYPE: системный шрифт iOS для интерфейса, крупные табличные цифры для времени */
+:root{
+  --bg:#F3F5FA; --card:#fff; --ink:#0B1220; --ink2:#5B6477; --ink3:#8A93A6; --line:#E6EAF2;
+  --blue:#0A6CFF; --blue-soft:#E8F1FF; --blue-ink:#0050C8;
+  --free:#12A150; --free-soft:#E5F6EC; --free-ink:#0A7A3B;
+  --noisy:#E08A00; --noisy-soft:#FFF3DC; --noisy-ink:#8A5300;
+  --busy:#E5484D; --busy-soft:#FDECEC; --busy-ink:#B4232A;
+  --r:20px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;background:#d8dde8}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+.phone{position:relative;width:100%;max-width:430px;height:100dvh;margin:0 auto;background:var(--bg);overflow:hidden}
+@media (min-width:500px){.phone{height:860px;margin-top:20px;border-radius:44px;box-shadow:0 0 0 10px #111,0 20px 60px rgba(0,0,0,.35)}}
+body.shot{background:var(--bg)} body.shot .phone{margin:0;border-radius:0;box-shadow:none;height:844px;max-width:390px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.status{height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 34px;font-weight:600;font-size:16px}
+.status .r{display:flex;gap:5px;align-items:center}
+.view{position:absolute;inset:0;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;padding:0 16px 120px}
+button{font:inherit;color:inherit;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;border:0;background:var(--card);display:grid;place-items:center;box-shadow:0 1px 2px rgba(11,18,32,.06);color:var(--ink)}
+.ib .badge{position:absolute;transform:translate(12px,-12px);background:var(--blue);color:#fff;font-size:11px;font-weight:700;border-radius:9px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 0}
+.hello{font-size:15px;color:var(--ink2);font-weight:500;padding:14px 16px 0}
+.title{font-size:34px;font-weight:800;letter-spacing:-.8px;padding:2px 16px 0;line-height:1.1}
+.sub{font-size:15px;color:var(--ink2);padding:6px 16px 0;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--free);box-shadow:0 0 0 4px var(--free-soft)}
+.chips{display:flex;gap:8px;padding:16px 16px 4px;overflow-x:auto;scrollbar-width:none}
+.chip{height:40px;min-height:40px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;white-space:nowrap;color:var(--ink)}
+.chip svg.i{width:17px;height:17px}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.sect{font-size:13px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin:20px 4px 10px;display:flex;justify-content:space-between}
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 1px 2px rgba(11,18,32,.05),0 8px 24px rgba(30,60,120,.06)}
+.place{display:block;width:100%;text-align:left;border:0;margin-bottom:12px}
+.place .row1{display:flex;align-items:flex-start;gap:10px}
+.place .nm{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.place .loc{font-size:14px;color:var(--ink2);margin-top:2px}
+.place .left{margin-left:auto;text-align:right}
+.place .left .t{font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.place .left .u{font-size:12px;color:var(--ink2);margin-top:3px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:14px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--free)}
+.bar.warn i{background:var(--noisy)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--ink2);background:var(--bg);border-radius:8px;padding:5px 8px}
+.tag svg.i{width:15px;height:15px}
+.pill{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:5px 10px 5px 8px}
+.pill svg.i{width:15px;height:15px;stroke-width:2.6}
+.pill.free{background:var(--free-soft);color:var(--free-ink)}
+.pill.noisy{background:var(--noisy-soft);color:var(--noisy-ink)}
+.pill.busy{background:var(--busy-soft);color:var(--busy-ink)}
+.src{font-size:12px;color:var(--ink3);margin-left:auto}
+.soon{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.soon .ic{width:40px;height:40px;border-radius:12px;background:var(--bg);display:grid;place-items:center;color:var(--ink2)}
+/* detail */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:4px 12px}
+.hero{padding:20px}
+.hero .big{font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1;margin:14px 0 4px}
+.hero .big small{font-size:26px;letter-spacing:-.5px;font-weight:700;color:var(--ink2)}
+.hero .until{font-size:16px;color:var(--ink2)}
+.day{margin-top:18px}
+.day .track{position:relative;height:28px;border-radius:8px;background:var(--bg);overflow:hidden;display:flex}
+.day .seg{height:100%}
+.seg.f{background:var(--free-soft);border-right:2px solid #fff}
+.seg.b{background:repeating-linear-gradient(135deg,#E9ECF3 0 6px,#DDE2EC 6px 12px);border-right:2px solid #fff}
+.day .now{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--ink)}
+.day .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--ink3);margin-top:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend b{width:12px;height:12px;border-radius:3px;display:inline-block}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{background:var(--card);border-radius:16px;padding:14px;box-shadow:0 1px 2px rgba(11,18,32,.05)}
+.tile .k{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:13px;font-weight:600}
+.tile .k svg.i{width:17px;height:17px}
+.tile .v{font-size:19px;font-weight:700;margin-top:6px}
+.how{display:flex;gap:14px;align-items:flex-start;margin-top:12px}
+.how .pin{width:44px;height:44px;border-radius:14px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;flex:none}
+.how .k{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px}
+.how .h{font-size:17px;font-weight:700;margin-top:2px;line-height:1.3}
+.rep{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.rep:first-child{border-top:0;padding-top:0}
+.rep .who{font-size:15px;font-weight:600}
+.rep .c{font-size:15px;color:var(--ink);margin-top:2px}
+.rep .m{font-size:13px;color:var(--ink3);margin-top:3px}
+.rep.new{animation:flash 1.6s ease}
+@keyframes flash{0%{background:var(--blue-soft)}100%{background:transparent}}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 30px;background:linear-gradient(to top,var(--bg) 70%,rgba(243,245,250,0));display:flex;gap:10px;z-index:5}
+.btn{height:56px;border-radius:18px;border:0;font-size:17px;white-space:nowrap;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px}
+.btn.p{background:var(--blue);color:#fff;flex:1;box-shadow:0 8px 20px rgba(10,108,255,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+.dock .btn{padding:0 16px}
+.btn.s{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(11,18,32,.08)}
+.btn:disabled{background:#C9D2E3;box-shadow:none;color:#fff}
+/* sheet */
+.sheetbg{position:absolute;inset:0;background:rgba(11,18,32,.35);display:flex;align-items:flex-end;z-index:20}
+.sheet{width:100%;background:var(--bg);border-radius:28px 28px 0 0;padding:8px 16px 30px;max-height:94%;overflow-y:auto;position:relative}
+.grab{width:40px;height:5px;border-radius:3px;background:#C9D0DD;margin:0 auto 6px}
+.sh-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px}
+.sh-head h3{font-size:22px;font-weight:800;margin:0;letter-spacing:-.4px}
+.q{font-size:15px;color:var(--ink2);margin:0 0 14px}
+.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mk{height:104px;border-radius:18px;border:2px solid transparent;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;box-shadow:0 1px 2px rgba(11,18,32,.06)}
+.mk .ci{width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.mk.free .ci{background:var(--free-soft);color:var(--free)} .mk.noisy .ci{background:var(--noisy-soft);color:var(--noisy)} .mk.busy .ci{background:var(--busy-soft);color:var(--busy)}
+.mk.on.free{border-color:var(--free);background:var(--free-soft)} .mk.on.noisy{border-color:var(--noisy);background:var(--noisy-soft)} .mk.on.busy{border-color:var(--busy);background:var(--busy-soft)}
+.mk.on .ci{background:#fff}
+.form{margin-top:14px;padding:4px 16px}
+.fr{display:flex;align-items:center;min-height:56px;gap:10px;font-size:17px;font-weight:500}
+.fr+.fr{border-top:1px solid var(--line)}
+.step{margin-left:auto;display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border-radius:14px;border:0;background:var(--bg);font-size:22px;font-weight:600}
+.step b{min-width:36px;text-align:center;font-size:20px}
+.tog{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#D9DEE8;position:relative;flex:none;border:0}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:.2s}
+.tog.on{background:var(--free)}.tog.on::after{left:22px}
+textarea{width:100%;border:0;font:inherit;font-size:17px;resize:none;outline:none;background:none;padding:14px 0;color:var(--ink)}
+.note{font-size:13px;color:var(--ink3);margin:10px 4px 16px;display:flex;gap:6px;align-items:center}
+.toast{position:absolute;left:16px;right:16px;top:56px;background:var(--ink);color:#fff;border-radius:18px;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;z-index:30;box-shadow:0 12px 30px rgba(11,18,32,.3);animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+.toast .ok{width:32px;height:32px;border-radius:16px;background:var(--free);display:grid;place-items:center}
+.toast .tt{font-size:15px;font-weight:700}.toast .ts{font-size:13px;opacity:.75}
+.toast button{margin-left:auto;height:44px;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:0 14px;font-weight:700}
+@keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.intro{display:flex;flex-direction:column;height:calc(100% - 50px);padding:24px 24px 34px}
+.intro .art{flex:1;display:grid;place-items:center}
+.intro h1{font-size:30px;font-weight:800;letter-spacing:-.6px;margin:0 0 10px;line-height:1.15}
+.intro .btn{flex:none}
+.intro p{font-size:17px;color:var(--ink2);margin:0 0 24px;line-height:1.4}
+.alertbg{position:absolute;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:40}
+.alert{width:270px;background:rgba(242,242,242,.97);border-radius:14px;text-align:center;overflow:hidden}
+.alert .m{padding:18px 16px;font-weight:600;font-size:17px}
+.alert .bs{display:flex;border-top:.5px solid #ccc}
+.alert .bs button{flex:1;min-height:44px;border:0;background:none;color:#007aff;font-size:17px}
+.alert .bs button+button{border-left:.5px solid #ccc;font-weight:600}
+.empty{text-align:center;padding:30px 20px;color:var(--ink2)}
+.hl{outline:3px solid #FF9500;outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="phone" id="phone"></div>
+<script>
+{
+const Q=new URLSearchParams(location.search);
+const SHOT=Q.has('screen');
+if(SHOT) document.body.classList.add('shot');
+
+const P='<path d="';
+const IC={
+ plug:P+'M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+ quiet:P+'M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
+ loud:P+'M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
+ users:P+'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ pin:P+'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+ nav:P+'m3 11 19-9-9 19-2-8-8-2z"/>',
+ mega:P+'m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+ check:P+'M20 6 9 17l-5-5"/>',
+ x:P+'M18 6 6 18"/><path d="m6 6 12 12"/>',
+ wave:P+'M2 12h2l3-7 4 14 4-10 3 6h4"/>',
+ gear:P+'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+ back:P+'m15 18-6-6 6-6"/>',
+ clock:P+'M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/>',
+ lift:P+'M12 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m6 9 2-2 2 2"/><path d="m14 15 2 2 2-2"/>',
+ lock:P+'M7 11V7a5 5 0 0 1 10 0v4"/><rect x="3" y="11" width="18" height="11" rx="2"/>',
+ phone:P+'M5 2h14v20H5z"/><path d="M11 18h2"/>',
+ wifi:P+'M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/>',
+};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+// демо-время 9:41 (как в скриншотах Apple)
+const NOW=9*60+41;
+const tm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+const places=[
+ {id:"118",name:"Ауд. 118",b:"Корпус А",f:1,d:60,until:"9:55",cap:18,out:false,quiet:true,el:true,hint:"Корпус А, 1 этаж, сразу справа от входа",day:[["8:00","9:55","f"],["9:55","11:25","b"],["11:25","13:00","f"],["13:00","18:00","b"]]},
+ {id:"305",name:"Ауд. 305",b:"Корпус А",f:3,d:90,until:"10:30",cap:24,out:true,quiet:true,el:true,hint:"Корпус А, 3 этаж, направо от лестницы",day:[["8:00","8:30","b"],["8:30","10:30","f"],["10:30","12:00","b"],["12:00","18:00","f"]]},
+ {id:"214",name:"Ауд. 214",b:"Корпус А",f:2,d:120,until:"11:10",cap:30,out:true,quiet:true,el:true,hint:"Корпус А, 2 этаж, налево от лестницы",day:[["8:00","9:00","b"],["9:00","11:10","f"],["11:10","12:40","b"],["12:40","15:00","f"],["15:00","18:00","b"]]},
+ {id:"cw",name:"Коворкинг",b:"Корпус Б",f:2,d:260,until:"18:00",cap:40,out:true,quiet:false,el:true,hint:"Корпус Б, 2 этаж, стеклянная дверь у лифта",day:[["8:00","18:00","f"]]},
+ {id:"lib",name:"Читальный зал",b:"Корпус Б",f:1,d:240,until:"13:00",cap:60,out:false,quiet:true,el:true,hint:"Корпус Б, 1 этаж, прямо от входа",day:[["8:00","13:00","f"],["13:00","14:00","b"],["14:00","18:00","f"]]},
+ {id:"407",name:"Ауд. 407",b:"Корпус В",f:4,d:380,until:"11:40",cap:20,out:true,quiet:true,el:false,hint:"Корпус В, 4 этаж, в конце коридора",day:[["8:00","9:30","b"],["9:30","11:40","f"],["11:40","18:00","b"]]},
+];
+const seedReports={
+ "214":[{st:"free",who:"Студент",people:7,out:true,c:"Тихо, свободны столы у окна",t:"9:28"}],
+ "cw":[{st:"noisy",who:"Студент",people:16,out:true,c:"Идёт обсуждение проекта",t:"9:35"}],
+ "305":[{st:"free",who:"Студент",people:3,out:true,c:"",t:"9:12"}],
+};
+const S={
+ screen:Q.get('screen')||'intro', loc:Q.get('loc')!=='0',
+ chips:new Set((Q.get('chips')||'').split(',').filter(Boolean)),
+ place:places.find(p=>p.id===(Q.get('place')||'214')),
+ reports:JSON.parse(JSON.stringify(seedReports)),
+ sheet:null, form:{st:Q.get('st')||null,people:+(Q.get('people')||5),out:true,c:Q.get('c')||''},
+ toast:Q.get('toast')==='1', alert:false, last:null, fresh:null
+};
+if(Q.get('mine')==='1'){S.reports['214'].unshift({st:'noisy',who:'Вы',people:12,out:true,c:'У окна идёт консультация',t:'9:41',mine:true})}
+if(S.screen==='mark'){S.screen='detail';S.sheet='mark'}
+if(S.screen==='settings'){S.screen='list';S.sheet='settings'}
+const HL=(Q.get('hl')||'').split(',');
+const hl=k=>HL.includes(k)?' hl':'';
+
+function left(p){return tm(p.until)-NOW}
+function fmt(m){if(m>=60){const h=Math.floor(m/60),r=m%60;return r?`${h} ч ${r}`:`${h} ч`}return `${m}`}
+function unit(m){return m>=60&&m%60?'мин':m>=60?'':'мин'}
+function lastRep(p){return (S.reports[p.id]||[])[0]}
+function stOf(p){const r=lastRep(p);return r?r.st:'free'}
+const ST={free:['Свободно','check'],noisy:['Шумно','wave'],busy:['Занято','x']};
+const pill=st=>`<span class="pill ${st}">${ic(ST[st][1])}${ST[st][0]}</span>`;
+
+function filtered(){return places.filter(p=>{
+  if(S.chips.has('quiet')&&!p.quiet)return false;
+  if(S.chips.has('out')&&!p.out)return false;
+  if(S.chips.has('group')&&p.cap<20)return false;
+  return left(p)>0}).sort((a,b)=>a.d-b.d)}
+
+const statusBar=()=>`<div class="status"><span>9:41</span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#0B1220"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#0B1220"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#0B1220"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#0B1220"/></svg>${ic('wifi')}<svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#0B1220" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#0B1220"/><rect x="25" y="4.5" width="1.5" height="4" rx=".75" fill="#0B1220" opacity=".4"/></svg></span></div>`;
+
+function placeCard(p){
+  const m=left(p), st=stOf(p), r=lastRep(p), warn=m<20;
+  const pct=Math.max(6,Math.min(100,m/120*100));
+  return `<button class="card place${hl('row'+p.id)}" onclick="FS.open('${p.id}')" aria-label="${p.name}, ${p.b}, ${p.f} этаж, ${ST[st][0].toLowerCase()} ещё ${fmt(m)} ${unit(m)}">
+   <div class="row1"><div><div class="nm">${p.name}</div><div class="loc">${p.b} · ${p.f} этаж${S.loc?` · ${p.d} м`:''}</div></div>
+    <div class="left"><div class="t" style="color:${warn?'var(--noisy-ink)':'var(--ink)'}">${fmt(m)}${m<60||m%60?' <span style="font-size:15px;font-weight:700">мин</span>':''}</div><div class="u">свободно до ${p.until}</div></div></div>
+   <div class="bar${warn?' warn':''}"><i style="width:${pct}%"></i></div>
+   <div class="tags">${pill(st)}${p.out?`<span class="tag">${ic('plug')}Розетки</span>`:''}${p.quiet?`<span class="tag">${ic('quiet')}Тихо</span>`:''}${S.chips.has('group')?`<span class="tag">${ic('users')}${p.cap}</span>`:''}
+    <span class="src">${r?'отметка '+r.t:'по расписанию'}</span></div>
+  </button>`;
+}
+
+function render(){
+ let h='';
+ if(S.screen==='intro'){
+  h=`<div class="view">${statusBar()}<div class="intro">
+   <div class="art"><svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="100" fill="#E8F1FF"/><circle cx="110" cy="110" r="68" fill="#fff"/>
+    <circle cx="110" cy="110" r="68" fill="none" stroke="#0A6CFF" stroke-width="12" stroke-dasharray="300 500" stroke-linecap="round" transform="rotate(-90 110 110)"/>
+    <path d="M110 70c-16 0-28 12-28 27 0 20 28 47 28 47s28-27 28-47c0-15-12-27-28-27z" fill="#0A6CFF"/><path d="M98 98l8 8 16-16" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+   <h1>Где сесть учиться прямо сейчас</h1>
+   <p>FreeSpot показывает свободные аудитории рядом и сколько ещё в них можно сидеть. Геопозиция нужна только чтобы посчитать метры — она не покидает телефон.</p>
+   <button class="btn p" onclick="FS.alert()">Показать места рядом</button>
+   <button class="btn" style="background:none;color:var(--blue);margin-top:4px" onclick="FS.go('list',false)">Без геолокации</button>
+  </div>
+  ${S.alert?`<div class="alertbg"><div class="alert"><div class="m">Разрешить «FreeSpot» использовать вашу геопозицию?</div><div class="bs"><button onclick="FS.go('list',false)">Не разрешать</button><button onclick="FS.go('list',true)">Разрешить</button></div></div></div>`:''}</div>`;
+ }
+ if(S.screen==='list'){
+  const list=filtered();
+  const chip=(k,icon,t)=>`<button class="chip${S.chips.has(k)?' on':''}${hl('chips')}" aria-pressed="${S.chips.has(k)}" onclick="FS.chip('${k}')">${ic(icon)}${t}</button>`;
+  h=`<div class="view">${statusBar()}
+   <div class="scroll" style="padding:0">
+   <div class="topbar"><span></span><button class="ib" aria-label="Настройки" onclick="FS.sheet('settings')">${ic('gear')}</button></div>
+   <div class="title">Свободно сейчас</div>
+   <div class="sub"><span class="dot"></span>${list.length} ${list.length===1?'место':list.length<5?'места':'мест'} рядом · обновлено 2 мин назад</div>
+   <div class="chips">${chip('quiet','quiet','Тихо')}${chip('out','plug','Розетки')}${chip('group','users','Для группы')}</div>
+   <div style="padding:0 16px 40px">
+   <div class="sect"><span>Ближе всего</span><span>осталось</span></div>
+   ${list.length?list.map(placeCard).join(''):`<div class="card empty">Под эти фильтры сейчас ничего нет.<br>Ближайшее: ауд. 301 освободится в 10:10</div>`}
+   <div class="sect"><span>Скоро освободится</span></div>
+   <div class="card soon"><div class="ic">${ic('clock')}</div><div><div style="font-weight:700;font-size:17px">Ауд. 301</div><div style="font-size:14px;color:var(--ink2)">Корпус А · 3 этаж · с 10:10 до 13:00</div></div></div>
+   </div></div></div>`;
+ }
+ if(S.screen==='detail'){
+  const p=S.place, m=left(p), st=stOf(p), rs=S.reports[p.id]||[];
+  const start=8*60,end=18*60,span=end-start;
+  const segs=p.day.map(([a,b,t])=>`<div class="seg ${t}" style="width:${(tm(b)-tm(a))/span*100}%"></div>`).join('');
+  const nowX=(NOW-start)/span*100;
+  h=`<div class="view">${statusBar()}
+   <div class="nav"><button class="ib" aria-label="Назад" onclick="FS.go('list')">${ic('back')}</button><span style="font-weight:700;font-size:17px">${p.name}</span><span style="width:44px"></span></div>
+   <div class="scroll" id="sc">
+   <div class="card hero${hl('hero')}">
+    <div style="display:flex;align-items:center;gap:8px">${pill(st)}<span style="font-size:13px;color:var(--ink3)">${rs.length?`по отметке студента · ${rs[0].t}`:'по расписанию'}</span></div>
+    <div class="big">${fmt(m)}${m<60||m%60?' <small>мин</small>':''}</div>
+    <div class="until">свободно до ${p.until}, потом занятие</div>
+    <div class="day"><div class="track">${segs}<div class="now" style="left:${nowX}%"></div></div>
+     <div class="lbl"><span>8:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>
+     <div class="legend"><span><b style="background:var(--free-soft);border:1px solid var(--free)"></b>свободно</span><span><b style="background:repeating-linear-gradient(135deg,#E9ECF3 0 3px,#DDE2EC 3px 6px)"></b>занятие</span><span><b style="background:var(--ink);width:3px"></b>сейчас</span></div></div>
+   </div>
+   <div class="card how${hl('how')}"><div class="pin">${ic('pin')}</div><div><div class="k">Как найти</div><div class="h">${p.hint}</div><div style="font-size:14px;color:var(--ink2);margin-top:4px">${S.loc?p.d+' м · около 2 минут пешком':'включите геолокацию, чтобы видеть метры'}</div></div></div>
+   <div class="tiles${hl('tiles')}">
+    <div class="tile"><div class="k">${ic('users')}Мест</div><div class="v">${p.cap}</div></div>
+    <div class="tile"><div class="k">${ic('plug')}Розетки</div><div class="v">${p.out?'Есть':'Нет'}</div></div>
+    <div class="tile"><div class="k">${ic(p.quiet?'quiet':'loud')}Шум</div><div class="v">${p.quiet?'Тихо':'Можно говорить'}</div></div>
+    <div class="tile"><div class="k">${ic('lift')}Лифт</div><div class="v">${p.el?'Есть':'Нет'}</div></div>
+   </div>
+   <div class="sect"><span>Отметки студентов</span><span>${rs.length}</span></div>
+   <div class="card${hl('reports')}">${rs.length?rs.map((r,i)=>`<div class="rep${r===S.fresh?' new':''}">${pill(r.st)}<div style="flex:1"><div class="who">${r.who} · ${r.people} чел.</div>${r.c?`<div class="c">${esc(r.c)}</div>`:''}<div class="m">${r.t} · розетки: ${r.out?'есть':'нет'}</div></div></div>`).join(''):`<div style="color:var(--ink2)">Пока никто не отмечал. Будьте первым — это займёт 5 секунд.</div>`}</div>
+   </div>
+   <div class="dock"><button class="btn s${hl('route')}" aria-label="Построить маршрут в Картах" onclick="this.lastChild.textContent='Открываю Карты…'">${ic('nav')}<span>Маршрут</span></button><button class="btn p${hl('markbtn')}" onclick="FS.mark()">${ic('mega')}Сообщить статус</button></div>
+   ${S.toast?`<div class="toast${hl('toast')}" role="status"><div class="ok">${ic('check')}</div><div><div class="tt">Отметка сохранена</div><div class="ts">Её видно в карточке аудитории</div></div><button onclick="FS.undo()">Отменить</button></div>`:''}
+  </div>`;
+ }
+ if(S.sheet==='mark'){
+  const f=S.form,p=S.place;
+  const mk=(k)=>`<button class="mk ${k}${f.st===k?' on':''}" aria-pressed="${f.st===k}" onclick="FS.st('${k}')"><span class="ci">${ic(ST[k][1])}</span>${ST[k][0]}</button>`;
+  h+=`<div class="sheetbg" onclick="if(event.target===this)FS.close()"><div class="sheet">
+   <div class="grab"></div>
+   <div class="sh-head"><h3>Как сейчас в ${p.name.replace('Ауд.','ауд.')}?</h3><button class="ib" aria-label="Закрыть" onclick="FS.close()">${ic('x')}</button></div>
+   <p class="q">Другие студенты увидят это на карточке</p>
+   <div class="marks${hl('marks')}">${mk('free')}${mk('noisy')}${mk('busy')}</div>
+   <div class="card form">
+    <div class="fr">${ic('users')}Человек внутри<div class="step"><button aria-label="Меньше" onclick="FS.ppl(-1)">−</button><b>${f.people}</b><button aria-label="Больше" onclick="FS.ppl(1)">+</button></div></div>
+    <div class="fr">${ic('plug')}Свободные розетки<button class="tog ${f.out?'on':''}" role="switch" aria-checked="${f.out}" aria-label="Свободные розетки" onclick="FS.out()"></button></div>
+    <div class="fr"><textarea rows="1" placeholder="Комментарий, например: у окна консультация" oninput="FS.c(this.value)">${esc(f.c)}</textarea></div>
+   </div>
+   <div class="note">${ic('lock')}Пока отметка хранится только на вашем iPhone</div>
+   <button class="btn p${hl('send')}" style="width:100%" ${f.st?'':'disabled'} onclick="FS.send()">${f.st?'Отправить отметку':'Выберите статус'}</button>
+  </div></div>`;
+ }
+ if(S.sheet==='settings'){
+  h+=`<div class="sheetbg" onclick="if(event.target===this)FS.close()"><div class="sheet">
+   <div class="grab"></div><div class="sh-head"><h3>Настройки</h3><button class="ib" aria-label="Закрыть" onclick="FS.close()">${ic('x')}</button></div>
+   <div class="card form"><div class="fr">${ic('pin')}<div><div>Точная геолокация</div><div style="font-size:13px;color:var(--ink2)">Только чтобы показать метры</div></div><button class="tog ${S.loc?'on':''}" role="switch" aria-checked="${S.loc}" aria-label="Точная геолокация" onclick="FS.loc()"></button></div></div>
+   <div class="sect"><span>Конфиденциальность</span></div>
+   <div class="card" style="font-size:15px;line-height:1.45;color:var(--ink2)">FreeSpot не собирает данные о вас. Геопозиция не покидает телефон, отметки хранятся только на этом iPhone. Нет рекламы, аналитики и учётных записей.</div>
+  </div></div>`;
+ }
+ document.getElementById('phone').innerHTML=h;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let tt=0;
+window.FS={
+ go(s,loc){if(loc!==undefined)S.loc=loc;S.alert=false;S.screen=s;S.sheet=null;S.toast=false;render()},
+ alert(){S.alert=true;render()},
+ open(id){S.place=places.find(p=>p.id===id);S.fresh=null;FS.go('detail')},
+ chip(k){S.chips.has(k)?S.chips.delete(k):S.chips.add(k);render()},
+ sheet(s){S.sheet=s;render()}, close(){S.sheet=null;render()},
+ mark(){S.form={st:null,people:5,out:true,c:''};S.sheet='mark';render()},
+ st(k){S.form.st=k;render()}, ppl(d){S.form.people=Math.max(0,Math.min(S.place.cap,S.form.people+d));render()},
+ out(){S.form.out=!S.form.out;render()}, c(v){S.form.c=v}, loc(){S.loc=!S.loc;render()},
+ send(){const f=S.form;const r={st:f.st,who:'Вы',people:f.people,out:f.out,c:f.c.trim(),t:'9:41',mine:true};
+  (S.reports[S.place.id]=S.reports[S.place.id]||[]).unshift(r);S.last=r;S.fresh=r;S.sheet=null;S.toast=true;render();
+  const my=++tt;setTimeout(()=>{if(my===tt){S.toast=false;render()}},6000)},
+ undo(){const a=S.reports[S.place.id]||[];const i=a.indexOf(S.last);if(i>=0)a.splice(i,1);S.last=null;S.toast=false;render()}
+};
+render();
+if(Q.get('scroll')){const sc=document.getElementById('sc')||document.querySelector('.scroll');if(sc)sc.scrollTop=+Q.get('scroll')}
+}
+</script>
+</body>
+</html>
